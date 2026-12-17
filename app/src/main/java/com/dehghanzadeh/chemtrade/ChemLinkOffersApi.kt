@@ -39,7 +39,7 @@ internal object ChemLinkOffersApi {
             }
         }
 
-    suspend fun publicOffers() = request("/offers?_=" + System.currentTimeMillis())
+    suspend fun publicOffers(token: String) = request("/offers?_=" + System.currentTimeMillis(), token = token)
     suspend fun myOffers(token: String) = request("/offers?mine=1&_=" + System.currentTimeMillis(), token = token)
     suspend fun createOrUpdate(token: String, offer: JSONObject) = request("/offers", "POST", token, offer)
     suspend fun adminOffers(token: String) = request("/admin/offers?_=" + System.currentTimeMillis(), token = token)
