@@ -6,8 +6,9 @@ export async function onRequestGet({request,env}){
   const auth=request.headers.get("authorization")||"",token=auth.startsWith("Bearer ")?auth.slice(7):"";
   if(!token)return json({ok:false},401);
   const db=env.DB.withSession("first-primary");
-  const row=await db.prepare("SELECT phone,purpose,expires_at FROM sessions WHERE token_hash=?").bind(await sha256(token)).first();
-  if(!row||Date.now()>Number(row.expires_at)){if(row)await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();return json({ok:false},401);}
+  const row=await db.prepare("SELECT phone,purpose,created_at,expires_at FROM sessions WHERE token_hash=?").bind(await sha256(token)).first();
+  const adminTooOld=row&&row.purpose==="admin"&&(Date.now()-Number(row.created_at)>604800000);
+  if(!row||Date.now()>Number(row.expires_at)||adminTooOld){if(row)await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();return json({ok:false},401);}
   return json({ok:true,phone:row.phone,purpose:row.purpose,expiresAt:row.expires_at});
  }catch(e){console.error(e);return json({ok:false},500);}
 }
