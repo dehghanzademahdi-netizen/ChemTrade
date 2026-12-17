@@ -106,10 +106,10 @@ jobs:
           from pathlib import Path
           p = Path('app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt')
           s = p.read_text(encoding='utf-8')
-          marker = 'package com.dehghanzadeh.chemtrade\\n'
-          annotation = '@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)\\n'
+          marker = 'package com.dehghanzadeh.chemtrade\n'
+          annotation = '@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)\n'
           if not s.startswith('@file:OptIn('):
-              s = s.replace(marker, annotation + '\\n' + marker, 1)
+              s = s.replace(marker, annotation + '\n' + marker, 1)
           p.write_text(s, encoding='utf-8')
           PY
           sed -n '1,5p' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
