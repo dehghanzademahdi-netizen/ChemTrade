@@ -106,8 +106,8 @@ jobs:
           from pathlib import Path
           p = Path('app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt')
           s = p.read_text(encoding='utf-8')
-          marker = '@Composable\\nprivate fun ReviewDialog('
-          annotation = '@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)\\n'
+          marker = '@Composable\nprivate fun ReviewDialog('
+          annotation = '@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)\n'
           if marker in s and annotation + marker not in s:
               s = s.replace(marker, annotation + marker, 1)
           p.write_text(s, encoding='utf-8')
