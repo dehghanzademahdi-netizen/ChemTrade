@@ -100,6 +100,19 @@ jobs:
           ! grep -q 'pointerInput\\|detectTapGestures\\|combinedClickable' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
           grep -q 'pointerInteropFilter' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
 
+      - name: Apply file-level Compose compatibility opt-in
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt')
+          s = p.read_text(encoding='utf-8')
+          marker = 'package com.dehghanzadeh.chemtrade\\n'
+          annotation = '@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)\\n'
+          if annotation not in s:
+              s = s.replace(marker, annotation + '\\n' + marker, 1)
+          p.write_text(s, encoding='utf-8')
+          PY
+
       - name: Verify injected cloud persistence in build sources
         run: |
           grep -q 'CloudStore.loadUser' app/src/main/java/com/dehghanzadeh/chemtrade/EntryActivity.kt
