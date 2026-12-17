@@ -1,4 +1,5 @@
-const SESSION_TTL_MS=2592000000;
+const USER_SESSION_TTL_MS=2592000000;
+const ADMIN_SESSION_TTL_MS=604800000;
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});}
 function toEnglishDigits(value){return String(value||"").replace(/[۰-۹٠-٩]/g,ch=>{const n=ch.charCodeAt(0);return String(n>=0x06F0&&n<=0x06F9?n-0x06F0:n-0x0660);});}
 function normalizePhone(value){const raw=String(value||"").replace(/[\s-]/g,"");if(/^09\d{9}$/.test(raw))return raw;if(/^\+989\d{9}$/.test(raw))return "0"+raw.slice(3);if(/^989\d{9}$/.test(raw))return "0"+raw.slice(2);return null;}
@@ -21,8 +22,9 @@ export async function onRequestPost({request,env}){
   if(attempts>=5){await db.prepare("DELETE FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).run();return json({ok:false,error:"تعداد تلاش‌ها بیش از حد مجاز است. دوباره کد بگیرید."},429);}
   if(await sha256(code)!==String(row.code_hash)){await db.prepare("UPDATE otp_codes SET attempts=attempts+1 WHERE phone=? AND purpose=?").bind(phone,purpose).run();return json({ok:false,error:"کد تأیید صحیح نیست."},400);}
   await db.prepare("DELETE FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).run();
-  const rawToken=makeToken();const now=Date.now();
-  await db.prepare("INSERT INTO sessions(token_hash,phone,purpose,created_at,expires_at) VALUES(?,?,?,?,?)").bind(await sha256(rawToken),phone,purpose,now,now+SESSION_TTL_MS).run();
-  return json({ok:true,token:rawToken,phone,expiresAt:now+SESSION_TTL_MS});
+  const rawToken=makeToken();const now=Date.now();const expiresAt=now+(purpose==="admin"?ADMIN_SESSION_TTL_MS:USER_SESSION_TTL_MS);
+  await db.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now).run();
+  await db.prepare("INSERT INTO sessions(token_hash,phone,purpose,created_at,expires_at) VALUES(?,?,?,?,?)").bind(await sha256(rawToken),phone,purpose,now,expiresAt).run();
+  return json({ok:true,token:rawToken,phone,expiresAt});
  }catch(e){console.error(e);return json({ok:false,error:"خطای داخلی هنگام تأیید کد."},500);}
 }
