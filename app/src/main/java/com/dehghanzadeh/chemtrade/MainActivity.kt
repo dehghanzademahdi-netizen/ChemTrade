@@ -130,7 +130,7 @@ private fun MainScreen() {
                     val response = ChemLinkOffersApi.adminOffers(token)
                     parseOfferArray(response.optJSONArray("offers") ?: JSONArray())
                 } else {
-                    val publicResponse = ChemLinkOffersApi.publicOffers()
+                    val publicResponse = ChemLinkOffersApi.publicOffers(token)
                     val combined = LinkedHashMap<Int, Offer>()
                     parseOfferArray(publicResponse.optJSONArray("offers") ?: JSONArray()).forEach { combined[it.id] = it }
                     if (token.isNotBlank()) {
