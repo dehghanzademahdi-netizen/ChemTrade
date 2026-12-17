@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.foundation.gestures.ExperimentalTapGestureDetectorApi::class)
-
 package com.dehghanzadeh.chemtrade
 
 import android.Manifest
@@ -17,8 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -282,11 +279,17 @@ private fun HiddenAdminBrand(onUnlock: () -> Unit) {
     var longPressed by remember { mutableStateOf(false) }
     LaunchedEffect(longPressed) { if (longPressed) { onUnlock(); longPressed = false } }
     Box(Modifier.fillMaxWidth().pointerInput(Unit) {
-        androidx.compose.foundation.gestures.awaitEachGesture {
-            awaitFirstDown(false)
-            var released = false
-            val job = launch { delay(5000); if (!released) longPressed = true }
-            waitForUpOrCancellation(); released = true; job.cancel()
+        awaitEachGesture {
+            val down = awaitPointerEvent()
+            if (down.changes.any { it.pressed }) {
+                var released = false
+                val job = launch { delay(5000); if (!released) longPressed = true }
+                do {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) released = true
+                } while (!released)
+                job.cancel()
+            }
         }
     }, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
