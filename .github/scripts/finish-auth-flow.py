@@ -3,24 +3,10 @@ from pathlib import Path
 main_path = Path("app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt")
 s = main_path.read_text(encoding="utf-8")
 
-# Make the actual header logo the hidden admin entry point.
-imp = "import androidx.compose.foundation.gestures.detectTapGestures"
-if imp not in s:
-    marker = "import androidx.compose.foundation.gestures.waitForUpOrCancellation"
-    if marker in s:
-        s = s.replace(marker, marker + "\n" + imp, 1)
-    else:
-        marker = "import androidx.compose.foundation.Image"
-        s = s.replace(marker, marker + "\n" + imp, 1)
-
+# Keep the logo visual-only here; the hidden admin entry is installed later
+# using native Android touch events in fix-sms-and-admin-access.py.
 old = 'Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(34.dp))'
-new = '''Image(
-                    painterResource(R.drawable.ic_chemtrade_logo),
-                    "ChemLink",
-                    Modifier.size(44.dp).pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { showAdminLogin = true })
-                    }
-                )'''
+new = 'Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(44.dp))'
 if old in s:
     s = s.replace(old, new, 1)
 
