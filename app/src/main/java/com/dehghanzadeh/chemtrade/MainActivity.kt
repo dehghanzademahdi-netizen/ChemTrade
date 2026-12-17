@@ -46,7 +46,6 @@ import kotlinx.coroutines.withContext
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
 import java.security.SecureRandom
 
 private enum class Status { PENDING, APPROVED, REJECTED }
@@ -82,7 +81,6 @@ private val Cream = Color(0xFFFBF6EE)
 private val Green = Color(0xFF2E7D5B)
 private val Red = Color(0xFFB3261E)
 private const val ADMIN_PHONE = "09357236476"
-private const val ADMIN_HASH = "a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972"
 
 private fun digits(value: String): String = value.map { c ->
     when (c) {
@@ -91,7 +89,6 @@ private fun digits(value: String): String = value.map { c ->
         else -> c
     }
 }.joinToString("")
-private fun hash(value: String): String = MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
 private fun parseMoney(value: String): Long? = digits(value).filter(Char::isDigit).toLongOrNull()
 private fun money(value: Long): String = String.format("%,d تومان", value)
 private fun waUri(): Uri = Uri.parse("https://wa.me/989357236476")
@@ -453,17 +450,17 @@ private fun AdminLoginDialog(close: () -> Unit, success: () -> Unit) {
         confirmButton = {
             Button(enabled = !busy, onClick = {
                 if (step == 0) {
-                    if (hash(password) != ADMIN_HASH) {
-                        error = "رمز مدیریت صحیح نیست."
+                    if (password.isBlank()) {
+                        error = "رمز مدیریت را وارد کنید."
                     } else {
                         scope.launch {
-                            busy = true; error = ""; message = "در حال ارسال کد مدیریت..."
+                            busy = true; error = ""; message = "در حال بررسی رمز و ارسال کد مدیریت..."
                             try {
-                                ChemLinkAuthApi.sendOtp(ADMIN_PHONE, "admin")
+                                ChemLinkAuthApi.sendOtp(ADMIN_PHONE, "admin", password)
                                 step = 1
-                                message = "کد تأیید ارسال شد."
+                                message = "رمز تأیید شد و کد پیامکی ارسال شد."
                             } catch (e: Exception) {
-                                error = e.message ?: "ارسال کد مدیریت انجام نشد."
+                                error = e.message ?: "ورود مدیریت انجام نشد."
                             } finally { busy = false }
                         }
                     }
