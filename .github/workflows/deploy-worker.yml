@@ -70,7 +70,7 @@ jobs:
 
               const good = healthResponse.ok &&
                 health.worker === 'chemlink' &&
-                health.build === 'cloud-offers-v3' &&
+                health.build === 'cloud-offers-v4' &&
                 health.dbBinding === true &&
                 otpResponse.status === 400 &&
                 String(otp.error || '').includes('شماره موبایل معتبر نیست') &&
