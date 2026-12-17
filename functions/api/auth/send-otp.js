@@ -1,6 +1,8 @@
 const SMS_IR_TEMPLATE_ID = 167254;
 const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
+const PHONE_DAILY_LIMIT = 10;
+const IP_DAILY_LIMIT = 120;
 
 function json(data, status=200) {
   return new Response(JSON.stringify(data), {
@@ -41,6 +43,25 @@ async function ensureSchema(db) {
     message_id TEXT,
     PRIMARY KEY (phone, purpose)
   )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS otp_send_limits (
+    scope TEXT NOT NULL,
+    bucket_key TEXT NOT NULL,
+    bucket TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (scope, bucket_key, bucket)
+  )`).run();
+}
+async function reserveLimit(db, scope, key, bucket, limit) {
+  const row = await db.prepare(`INSERT INTO otp_send_limits(scope,bucket_key,bucket,count)
+    VALUES(?,?,?,1)
+    ON CONFLICT(scope,bucket_key,bucket) DO UPDATE SET count=count+1
+    WHERE count < ?
+    RETURNING count`).bind(scope,key,bucket,limit).first();
+  return Boolean(row);
+}
+async function releaseLimit(db, scope, key, bucket) {
+  await db.prepare("UPDATE otp_send_limits SET count=MAX(0,count-1) WHERE scope=? AND bucket_key=? AND bucket=?")
+    .bind(scope,key,bucket).run();
 }
 export async function onRequestPost({request, env}) {
   try {
@@ -51,22 +72,51 @@ export async function onRequestPost({request, env}) {
     const purpose = body.purpose === "admin" ? "admin" : "user";
     if (!phone) return json({ok:false,error:"شماره موبایل معتبر نیست."},400);
     if (purpose === "admin" && phone !== "09357236476") return json({ok:false,error:"این شماره مجاز به ورود مدیریت نیست."},403);
-    await ensureSchema(env.DB);
-    const old = await env.DB.prepare("SELECT sent_at FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).first();
+    const db = env.DB.withSession("first-primary");
+    await ensureSchema(db);
+    const old = await db.prepare("SELECT sent_at FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).first();
     const now = Date.now();
     if (old?.sent_at && now - Number(old.sent_at) < RESEND_COOLDOWN_MS) {
       const wait = Math.ceil((RESEND_COOLDOWN_MS-(now-Number(old.sent_at)))/1000);
       return json({ok:false,error:`لطفاً ${wait} ثانیه دیگر دوباره درخواست کنید.`},429);
     }
+
+    // Generous daily safeguards: normal customers retain ample room for retries.
+    // Cloudflare's edge IP header is used; only its hash is stored in D1.
+    const day = new Date(now).toISOString().slice(0,10);
+    const phoneKey = await sha256(phone);
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipKey = await sha256(ip);
+    if (!await reserveLimit(db,"phone",phoneKey,day,PHONE_DAILY_LIMIT)) {
+      return json({ok:false,error:"سقف درخواست کد برای این شماره در امروز تکمیل شده است. لطفاً فردا دوباره تلاش کنید."},429);
+    }
+    if (!await reserveLimit(db,"ip",ipKey,day,IP_DAILY_LIMIT)) {
+      await releaseLimit(db,"phone",phoneKey,day);
+      return json({ok:false,error:"تعداد درخواست‌های پیامکی از این اتصال امروز بیش از حد مجاز است. کمی بعد دوباره تلاش کنید."},429);
+    }
+
     const otp = code();
-    const response = await fetch("https://api.sms.ir/v1/send/verify", {
-      method:"POST",
-      headers:{"Content-Type":"application/json","Accept":"application/json","x-api-key":env.SMS_IR_API_KEY},
-      body:JSON.stringify({Mobile:phone,TemplateId:SMS_IR_TEMPLATE_ID,Parameters:[{name:"Code",value:otp}]})
-    });
-    const result = await response.json().catch(()=>null);
+    let response, result;
+    try {
+      response = await fetch("https://api.sms.ir/v1/send/verify", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Accept":"application/json","x-api-key":env.SMS_IR_API_KEY},
+        body:JSON.stringify({Mobile:phone,TemplateId:SMS_IR_TEMPLATE_ID,Parameters:[{name:"Code",value:otp}]})
+      });
+      result = await response.json().catch(()=>null);
+    } catch (error) {
+      await Promise.all([
+        releaseLimit(db,"phone",phoneKey,day),
+        releaseLimit(db,"ip",ipKey,day)
+      ]);
+      throw error;
+    }
     const messageId = result?.data?.messageId ?? result?.data?.MessageId ?? result?.messageId ?? result?.MessageId ?? null;
     if (!response.ok || !result || Number(result.status)!==1 || messageId==null || String(messageId).trim()==="") {
+      await Promise.all([
+        releaseLimit(db,"phone",phoneKey,day),
+        releaseLimit(db,"ip",ipKey,day)
+      ]);
       console.error("SMS.ir rejected or did not confirm OTP", {
         httpStatus:response.status,
         status:result?.status ?? result?.Status ?? null,
@@ -76,7 +126,7 @@ export async function onRequestPost({request, env}) {
       const providerMessage=String(result?.message ?? result?.Message ?? "").trim().slice(0,180);
       return json({ok:false,error:providerMessage?("سامانه پیامکی ارسال را تأیید نکرد: "+providerMessage):"سامانه پیامکی شناسه ارسال برنگرداند؛ کد را ارسال‌شده فرض نکردیم. لطفاً کمی بعد دوباره تلاش کنید."},502);
     }
-    await env.DB.prepare(`INSERT INTO otp_codes(phone,purpose,code_hash,sent_at,expires_at,attempts,message_id)
+    await db.prepare(`INSERT INTO otp_codes(phone,purpose,code_hash,sent_at,expires_at,attempts,message_id)
       VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(phone,purpose) DO UPDATE SET code_hash=excluded.code_hash,sent_at=excluded.sent_at,expires_at=excluded.expires_at,attempts=0,message_id=excluded.message_id`)
       .bind(phone,purpose,await sha256(otp),now,now+OTP_TTL_MS,0,String(messageId)).run();
