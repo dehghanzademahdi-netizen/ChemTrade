@@ -3,6 +3,7 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const PHONE_DAILY_LIMIT = 10;
 const IP_DAILY_LIMIT = 120;
+const ADMIN_PASSWORD_SHA256 = "a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972";
 
 function json(data, status=200) {
   return new Response(JSON.stringify(data), {
@@ -32,24 +33,23 @@ function code() {
   crypto.getRandomValues(bytes);
   return String(100000 + (bytes[0] % 900000));
 }
+async function verifyAdminPassword(password, env) {
+  let account;
+  try { account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || ""); } catch { return false; }
+  if (!account?.private_key) return false;
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(account.private_key), {name:"HMAC",hash:"SHA-256"}, false, ["verify","sign"]);
+  const expected = await crypto.subtle.sign("HMAC", key, encoder.encode(ADMIN_PASSWORD_SHA256));
+  const candidate = await sha256(toEnglishDigits(password).trim());
+  return crypto.subtle.verify("HMAC", key, expected, encoder.encode(candidate));
+}
 async function ensureSchema(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS otp_codes (
-    phone TEXT NOT NULL,
-    purpose TEXT NOT NULL,
-    code_hash TEXT NOT NULL,
-    sent_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0,
-    message_id TEXT,
-    PRIMARY KEY (phone, purpose)
-  )`).run();
-  await db.prepare(`CREATE TABLE IF NOT EXISTS otp_send_limits (
-    scope TEXT NOT NULL,
-    bucket_key TEXT NOT NULL,
-    bucket TEXT NOT NULL,
-    count INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (scope, bucket_key, bucket)
-  )`).run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS otp_codes (phone TEXT NOT NULL,purpose TEXT NOT NULL,code_hash TEXT NOT NULL,sent_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,message_id TEXT,admin_password_verified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(phone,purpose))").run();
+  const otpColumns = await db.prepare("PRAGMA table_info(otp_codes)").all();
+  if (!(otpColumns.results || []).some(column => column.name === "admin_password_verified")) {
+    await db.prepare("ALTER TABLE otp_codes ADD COLUMN admin_password_verified INTEGER NOT NULL DEFAULT 0").run();
+  }
+  await db.prepare("CREATE TABLE IF NOT EXISTS otp_send_limits (scope TEXT NOT NULL,bucket_key TEXT NOT NULL,bucket TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(scope,bucket_key,bucket))").run();
 }
 async function reserveLimit(db, scope, key, bucket, limit) {
   const row = await db.prepare(`INSERT INTO otp_send_limits(scope,bucket_key,bucket,count)
@@ -74,8 +74,19 @@ export async function onRequestPost({request, env}) {
     if (purpose === "admin" && phone !== "09357236476") return json({ok:false,error:"این شماره مجاز به ورود مدیریت نیست."},403);
     const db = env.DB.withSession("first-primary");
     await ensureSchema(db);
-    const old = await db.prepare("SELECT sent_at FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).first();
     const now = Date.now();
+    if (purpose === "admin") {
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const ipKey = await sha256(ip);
+      const hour = new Date(now).toISOString().slice(0,13);
+      if (!await reserveLimit(db,"admin_password",ipKey,hour,10)) {
+        return json({ok:false,error:"تعداد تلاش برای ورود مدیریت از این اتصال زیاد است. یک ساعت دیگر دوباره تلاش کنید."},429);
+      }
+      if (!await verifyAdminPassword(body.adminPassword,env)) {
+        return json({ok:false,error:"رمز مدیریت صحیح نیست."},403);
+      }
+    }
+    const old = await db.prepare("SELECT sent_at FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).first();
     if (old?.sent_at && now - Number(old.sent_at) < RESEND_COOLDOWN_MS) {
       const wait = Math.ceil((RESEND_COOLDOWN_MS-(now-Number(old.sent_at)))/1000);
       return json({ok:false,error:`لطفاً ${wait} ثانیه دیگر دوباره درخواست کنید.`},429);
@@ -126,10 +137,10 @@ export async function onRequestPost({request, env}) {
       const providerMessage=String(result?.message ?? result?.Message ?? "").trim().slice(0,180);
       return json({ok:false,error:providerMessage?("سامانه پیامکی ارسال را تأیید نکرد: "+providerMessage):"سامانه پیامکی شناسه ارسال برنگرداند؛ کد را ارسال‌شده فرض نکردیم. لطفاً کمی بعد دوباره تلاش کنید."},502);
     }
-    await db.prepare(`INSERT INTO otp_codes(phone,purpose,code_hash,sent_at,expires_at,attempts,message_id)
-      VALUES(?,?,?,?,?,?,?)
-      ON CONFLICT(phone,purpose) DO UPDATE SET code_hash=excluded.code_hash,sent_at=excluded.sent_at,expires_at=excluded.expires_at,attempts=0,message_id=excluded.message_id`)
-      .bind(phone,purpose,await sha256(otp),now,now+OTP_TTL_MS,0,String(messageId)).run();
+    await db.prepare(`INSERT INTO otp_codes(phone,purpose,code_hash,sent_at,expires_at,attempts,message_id,admin_password_verified)
+      VALUES(?,?,?,?,?,?,?,?)
+      ON CONFLICT(phone,purpose) DO UPDATE SET code_hash=excluded.code_hash,sent_at=excluded.sent_at,expires_at=excluded.expires_at,attempts=0,message_id=excluded.message_id,admin_password_verified=excluded.admin_password_verified`)
+      .bind(phone,purpose,await sha256(otp),now,now+OTP_TTL_MS,0,String(messageId),purpose==="admin"?1:0).run();
     return json({ok:true,message:"درخواست ارسال در SMS.ir ثبت شد.",messageId:String(messageId)});
   } catch (e) {
     console.error(e);
