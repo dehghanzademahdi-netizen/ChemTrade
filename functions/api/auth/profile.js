@@ -1,23 +1,23 @@
+import { firebaseFetch } from "../../_lib/firebase.js";
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});}
 async function sha256(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-const FIREBASE_ROOT="https://chemlink-8909b-default-rtdb.firebaseio.com";
-async function firebase(path,method="GET",body=null){
-  const response=await fetch(FIREBASE_ROOT+"/"+path+".json",{method,headers:{"content-type":"application/json"},body:body===null?undefined:JSON.stringify(body)});
-  if(!response.ok)throw new Error("Firebase mirror failed");
+async function firebase(env,path,method="GET",body=null){
+  const response=await firebaseFetch(env,"/"+path+".json",{method,headers:{"content-type":"application/json"},body:body===null?undefined:JSON.stringify(body),cache:"no-store"});
+  if(!response.ok)throw new Error("Firebase mirror failed (HTTP "+response.status+").");
   return response.json();
 }
-async function mirrorProfile(p){
+async function mirrorProfile(env,p){
   if(!p)return;
   const item={phone:p.phone,type:p.role==="supplier"?"Supplier":"Consumer",role:p.role,name:p.full_name,fullName:p.full_name,company:p.company_name,companyName:p.company_name,city:p.city,businessType:p.business_type,neededMaterials:p.needed_materials||"",address:p.address||"",landline:p.landline||"",updatedAt:p.updated_at,createdAt:p.created_at};
   const key=encodeURIComponent(String(p.phone).replace(/\D/g,""));
-  const old=await firebase("chemlink/usersByPhone/"+key).catch(()=>null);
+  const old=await firebase(env,"chemlink/usersByPhone/"+key).catch(()=>null);
   const merged={...(old&&typeof old==="object"?old:{}),...item};
-  await firebase("chemlink/usersByPhone/"+key,"PUT",merged);
-  const users=await firebase("chemlink/users").catch(()=>[]);
+  await firebase(env,"chemlink/usersByPhone/"+key,"PUT",merged);
+  const users=await firebase(env,"chemlink/users").catch(()=>[]);
   const arr=Array.isArray(users)?users:[];
   const index=arr.findIndex(x=>x&&String(x.phone||"").replace(/\D/g,"")===key);
   if(index>=0)arr[index]={...arr[index],...merged};else arr.push(merged);
-  await firebase("chemlink/users","PUT",arr);
+  await firebase(env,"chemlink/users","PUT",arr);
 }
 function digits(value){return String(value||"").replace(/[^0-9]/g,"");}
 function canonicalPhone(value){
@@ -27,24 +27,24 @@ function canonicalPhone(value){
  if(p.length===10&&p.startsWith("9"))p="0"+p;
  return p;
 }
-async function importFirebaseProfile(db,phone){
+async function importFirebaseProfile(env,db,phone){
   const target=canonicalPhone(phone);
   const keys=[target,target.replace(/^0/,"98"),target.replace(/^0/,""),"98"+target.replace(/^0/,"")];
   let old=null;
   for(const key of [...new Set(keys)]){
-    const value=await firebase("chemlink/usersByPhone/"+encodeURIComponent(key)).catch(()=>null);
+    const value=await firebase(env,"chemlink/usersByPhone/"+encodeURIComponent(key)).catch(()=>null);
     if(value&&typeof value==="object"&&canonicalPhone(value.phone||key)===target){old=value;break;}
   }
   if(!old){
     // Legacy app versions may have stored usersByPhone under a different key format.
-    const byPhone=await firebase("chemlink/usersByPhone").catch(()=>null);
+    const byPhone=await firebase(env,"chemlink/usersByPhone").catch(()=>null);
     if(byPhone&&typeof byPhone==="object"&&!Array.isArray(byPhone)){
       old=Object.entries(byPhone).map(([key,value])=>value&&typeof value==="object"?{_legacyKey:key,...value}:null)
         .find(x=>x&&canonicalPhone(x.phone||x.mobile||x.phoneNumber||x._legacyKey)===target)||null;
     }
   }
   if(!old){
-    const users=await firebase("chemlink/users").catch(()=>[]);
+    const users=await firebase(env,"chemlink/users").catch(()=>[]);
     const arr=Array.isArray(users)?users:(users&&typeof users==="object"?Object.values(users):[]);
     old=arr.find(x=>x&&canonicalPhone(x.phone||x.mobile||x.phoneNumber||x.mobileNumber)===target)||null;
   }
@@ -86,8 +86,8 @@ export async function onRequestGet({request,env}){
     if(session.purpose!=="user")return json({ok:false,error:"این نشست برای حساب کاربری نیست."},403);
     await ensureProfileSchema(session.db);
     let p=await session.db.prepare("SELECT phone,full_name,company_name,role,city,business_type,needed_materials,address,landline,created_at,updated_at FROM user_profiles WHERE phone=?").bind(session.phone).first();
-    if(!complete(p))p=await importFirebaseProfile(session.db,session.phone)||p;
-    if(complete(p))await mirrorProfile(p).catch(e=>console.error("Firebase profile mirror",e));
+    if(!complete(p))p=await importFirebaseProfile(env,session.db,session.phone)||p;
+    if(complete(p))await mirrorProfile(env,p).catch(e=>console.error("Firebase profile mirror",e));
     return json({ok:true,registered:complete(p),profile:publicProfile(p)});
   }catch(e){console.error(e);return json({ok:false,error:"دریافت اطلاعات حساب انجام نشد."},500);}
 }
