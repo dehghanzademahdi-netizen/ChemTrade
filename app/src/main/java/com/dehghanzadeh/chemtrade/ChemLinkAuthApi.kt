@@ -44,6 +44,8 @@ internal object ChemLinkAuthApi {
 
     suspend fun me(token: String) = request("/me", token = token)
 
+    suspend fun logout(token: String) = request("/logout", "POST", token = token)
+
     suspend fun profile(token: String) = request("/profile", token = token)
 
     suspend fun saveProfile(token: String, profile: JSONObject) =
