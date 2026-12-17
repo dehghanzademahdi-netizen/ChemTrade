@@ -96,7 +96,7 @@ for imp in [
 hs = m.find("@Composable\\nprivate fun HiddenAdminBrand")
 he = m.find("@Composable\\nprivate fun AdminDashboard", hs)
 if hs >= 0 and he >= 0:
-    hidden = ```@Composable
+    hidden = '''@Composable
 private fun HiddenAdminBrand(onUnlock: () -> Unit) {
     val handler = remember { Handler(Looper.getMainLooper()) }
     var pressed by remember { mutableStateOf(false) }
@@ -131,7 +131,7 @@ private fun HiddenAdminBrand(onUnlock: () -> Unit) {
     }
 }
 
-```
+'''
     m = m[:hs] + hidden + m[he:]
 
 # Keep the header logo as a hidden admin entry point using a normal click listener.
