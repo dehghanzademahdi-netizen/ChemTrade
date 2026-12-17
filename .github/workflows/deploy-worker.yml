@@ -61,6 +61,19 @@ jobs:
               const otp = await otpResponse.json().catch(() => ({}));
               console.log('OTP route diagnostic', otpResponse.status, JSON.stringify(otp));
 
+              let adminPasswordGuardVerified = false;
+              if (health.build === 'cloud-offers-v5') {
+                const adminGuardResponse = await fetch(base + '/api/auth/send-otp?admin-guard=' + Date.now(), {
+                  method: 'POST',
+                  cache: 'no-store',
+                  headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' },
+                  body: JSON.stringify({ phone: '09357236476', purpose: 'admin', adminPassword: 'invalid-smoke-test-password' })
+                });
+                const adminGuard = await adminGuardResponse.json().catch(() => ({}));
+                console.log('Admin password guard diagnostic', adminGuardResponse.status, JSON.stringify(adminGuard));
+                adminPasswordGuardVerified = adminGuardResponse.status === 403 && String(adminGuard.error || '').includes('رمز مدیریت صحیح نیست');
+              }
+
               const offersResponse = await fetch(base + '/api/offers?verify=' + Date.now(), {
                 cache: 'no-store',
                 headers: { 'cache-control': 'no-cache' }
@@ -70,7 +83,8 @@ jobs:
 
               const good = healthResponse.ok &&
                 health.worker === 'chemlink' &&
-                health.build === 'cloud-offers-v4' &&
+                health.build === 'cloud-offers-v5' &&
+                adminPasswordGuardVerified &&
                 health.dbBinding === true &&
                 otpResponse.status === 400 &&
                 String(otp.error || '').includes('شماره موبایل معتبر نیست') &&
