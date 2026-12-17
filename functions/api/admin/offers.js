@@ -34,7 +34,7 @@ async function readOffers(env){
  }
  return [...map.values()];
 }
-async function writeOffers(offers){
+async function writeOffers(env,offers){
  const r=await firebaseFetch(env,"/chemlink/offers.json",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(offers)});
  if(!r.ok)throw new Error("فضای ابری ذخیره تغییرات را نپذیرفت (HTTP "+r.status+").");
  const verify=await firebaseFetch(env,"/chemlink/offers.json",{cache:"no-store",headers:{"cache-control":"no-cache","pragma":"no-cache"}});
@@ -81,7 +81,7 @@ export async function onRequestPost({request,env}){
    if(photo&&!/^https:\/\//i.test(photo))return json({ok:false,error:"لینک عکس باید با https شروع شود."},400);
    const now=Date.now(),id=offers.reduce((max,o)=>Math.max(max,Number(o?.id)||0),0)+1;
    const offer={id,kind:body.kind==="buy"?"buy":"sell",name,category,official:String(body.official||"").trim().slice(0,100),market:String(body.market||"").trim().slice(0,100),quantity,time:String(body.time||quantity).trim().slice(0,120),place,supplier:String(body.supplier||"").trim().slice(0,160),phone:String(body.phone||s.phone).trim().slice(0,30),owner:s.phone,description:String(body.description||"").trim().slice(0,2000),photo,status:"PENDING",reason:"",marginType:"PERCENT",margin:0,publishedOfficial:"",publishedMarket:"",createdAt:now,updatedAt:now};
-   offers.push(offer);await writeOffers(offers);return json({ok:true,offer},201);
+   offers.push(offer);await writeOffers(env,offers);return json({ok:true,offer},201);
   }
   const id=String(body.id??"");const status=String(body.status||"").toUpperCase();
   if(!id||!["APPROVED","REJECTED","PENDING"].includes(status))return json({ok:false,error:"شناسه یا وضعیت آگهی معتبر نیست."},400);
@@ -98,7 +98,7 @@ export async function onRequestPost({request,env}){
   }else if(status==="REJECTED"){
    updated.publishedOfficial="";updated.publishedMarket="";
   }
-  offers[index]=updated;await writeOffers(offers);
+  offers[index]=updated;await writeOffers(env,offers);
   return json({ok:true,offer:updated});
  }catch(e){console.error("admin offers POST",e);return json({ok:false,error:"ذخیره تغییرات آگهی انجام نشد."},503);}
 }
