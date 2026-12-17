@@ -6,8 +6,8 @@ async function session(request,env){
  const auth=request.headers.get("authorization")||"",token=auth.startsWith("Bearer ")?auth.slice(7):"";
  if(!token||!env.DB)return null;
  const db=env.DB.withSession("first-primary");
- const row=await db.prepare("SELECT phone,purpose,expires_at FROM sessions WHERE token_hash=?").bind(await sha256(token)).first();
- if(!row||Date.now()>Number(row.expires_at)||row.purpose!=="admin"||row.phone!=="09357236476")return null;
+ const row=await db.prepare("SELECT phone,purpose,created_at,expires_at FROM sessions WHERE token_hash=?").bind(await sha256(token)).first();
+ if(!row||(Date.now()>Number(row.expires_at)||Date.now()-Number(row.created_at)>604800000)||row.purpose!=="admin"||row.phone!=="09357236476")return null;
  return db;
 }
 export async function onRequestGet({request,env}){
