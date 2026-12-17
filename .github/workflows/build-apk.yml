@@ -100,19 +100,19 @@ jobs:
           ! grep -q 'pointerInput\\|detectTapGestures\\|combinedClickable' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
           grep -q 'pointerInteropFilter' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
 
-      - name: Opt in to Compose APIs used by review dialog
+      - name: Apply valid file-level Compose API opt-ins
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path('app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt')
           s = p.read_text(encoding='utf-8')
-          marker = '@Composable\nprivate fun ReviewDialog('
-          annotation = '@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)\n'
-          if marker in s and annotation + marker not in s:
-              s = s.replace(marker, annotation + marker, 1)
+          marker = 'package com.dehghanzadeh.chemtrade\\n'
+          annotation = '@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)\\n'
+          if not s.startswith('@file:OptIn('):
+              s = s.replace(marker, annotation + '\\n' + marker, 1)
           p.write_text(s, encoding='utf-8')
           PY
-          grep -n -B 1 'private fun ReviewDialog' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
+          sed -n '1,5p' app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt
 
       - name: Verify injected cloud persistence in build sources
         run: |
