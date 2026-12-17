@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -213,8 +214,10 @@ private fun MainScreen() {
     }
 
     fun logout() {
+        val token = if (admin) prefs.getString("adminAuthToken", "").orEmpty() else prefs.getString("authToken", "").orEmpty()
         phone = ""; admin = false
         prefs.edit().remove("phone").remove("type").remove("adminSession").remove("adminAuthToken").remove("authToken").remove("chemlinkSession").apply()
+        if (token.isNotBlank()) CoroutineScope(Dispatchers.IO).launch { runCatching { ChemLinkAuthApi.logout(token) } }
         context.startActivity(Intent(context, EntryActivity::class.java)); (context as? ComponentActivity)?.finish()
     }
 
