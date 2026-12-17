@@ -95,6 +95,25 @@ jobs:
       - name: Apply premium ChemLink home design
         run: python3 scripts/apply-chemlink-premium-home.py
 
+      - name: Normalize Compose pointer imports and opt-ins
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/src/main/java/com/dehghanzadeh/chemtrade/MainActivity.kt')
+          s = p.read_text(encoding='utf-8')
+          if not s.startswith('@file:OptIn('):
+              s = s.replace('package com.dehghanzadeh.chemtrade\\n', '@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)\\n\\npackage com.dehghanzadeh.chemtrade\\n', 1)
+          imports = [
+              'import androidx.compose.ui.input.pointer.pointerInput\\n',
+              'import androidx.compose.ui.input.pointer.detectTapGestures\\n',
+          ]
+          anchor = 'import androidx.compose.ui.input.pointer.pointerInteropFilter\\n'
+          for imp in imports:
+              if imp.strip() not in s:
+                  s = s.replace(anchor, anchor + imp, 1)
+          p.write_text(s, encoding='utf-8')
+          PY
+
       - name: Verify injected cloud persistence in build sources
         run: |
           grep -q 'CloudStore.loadUser' app/src/main/java/com/dehghanzadeh/chemtrade/EntryActivity.kt
