@@ -11,7 +11,6 @@ required_imports = [
     "import androidx.core.content.ContextCompat",
     "import androidx.activity.compose.rememberLauncherForActivityResult",
     "import androidx.activity.result.contract.ActivityResultContracts",
-    "import androidx.compose.foundation.gestures.detectTapGestures",
 ]
 for imp in required_imports:
     if imp not in s:
@@ -36,17 +35,7 @@ s = s.replace(
     "HiddenAdminBrand { onAdminUnlock() }"
 )
 
-# Replace the unavailable awaitEachGesture implementation with the simpler
-# detectTapGestures long-press API, compatible with the project's Compose version.
-old_start = s.find("    Box(Modifier.fillMaxWidth().pointerInput(Unit) {")
-old_end = s.find("    }, contentAlignment = Alignment.Center) {", old_start)
-if old_start >= 0 and old_end >= 0:
-    replacement = '''    Box(Modifier.fillMaxWidth().pointerInput(Unit) {
-        detectTapGestures(onLongPress = {
-            longPressed = true
-        })
-    }, contentAlignment = Alignment.Center) {'''
-    s = s[:old_start] + replacement + s[old_end + len("    }, contentAlignment = Alignment.Center) {"):]
+# Hidden admin gesture is installed later using native Android touch events.
 
 path.write_text(s, encoding="utf-8")
 print("Admin login compile fixes applied")
