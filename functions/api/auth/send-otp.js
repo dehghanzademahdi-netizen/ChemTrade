@@ -79,10 +79,14 @@ export async function onRequestPost({request, env}) {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipKey = await sha256(ip);
       const hour = new Date(now).toISOString().slice(0,13);
-      if (!await reserveLimit(db,"admin_password",ipKey,hour,10)) {
-        return json({ok:false,error:"تعداد تلاش برای ورود مدیریت از این اتصال زیاد است. یک ساعت دیگر دوباره تلاش کنید."},429);
+      const attempts = await db.prepare("SELECT count FROM otp_send_limits WHERE scope=? AND bucket_key=? AND bucket=?").bind("admin_password",ipKey,hour).first();
+      if (Number(attempts?.count || 0) >= 10) {
+        return json({ok:false,error:"تعداد تلاش ناموفق برای ورود مدیریت از این اتصال زیاد است. یک ساعت دیگر دوباره تلاش کنید."},429);
       }
       if (!await verifyAdminPassword(body.adminPassword,env)) {
+        if (!await reserveLimit(db,"admin_password",ipKey,hour,10)) {
+          return json({ok:false,error:"تعداد تلاش ناموفق برای ورود مدیریت از این اتصال زیاد است. یک ساعت دیگر دوباره تلاش کنید."},429);
+        }
         return json({ok:false,error:"رمز مدیریت صحیح نیست."},403);
       }
     }
