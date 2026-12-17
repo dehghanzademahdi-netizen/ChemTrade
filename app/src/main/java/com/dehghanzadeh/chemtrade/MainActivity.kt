@@ -7,6 +7,9 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
 import android.telephony.SmsManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -15,7 +18,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -278,19 +280,20 @@ private fun MarketPage(modifier: Modifier, offers: List<Offer>, query: String, o
 private fun HiddenAdminBrand(onUnlock: () -> Unit) {
     var longPressed by remember { mutableStateOf(false) }
     LaunchedEffect(longPressed) { if (longPressed) { onUnlock(); longPressed = false } }
-    Box(Modifier.fillMaxWidth().pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitPointerEvent()
-            if (down.changes.any { it.pressed }) {
-                var released = false
-                val job = launch { delay(5000); if (!released) longPressed = true }
-                do {
-                    val event = awaitPointerEvent()
-                    if (event.changes.none { it.pressed }) released = true
-                } while (!released)
-                job.cancel()
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    val unlockRunnable = remember { Runnable { longPressed = true } }
+    DisposableEffect(Unit) {
+        onDispose { handler.removeCallbacks(unlockRunnable) }
+    }
+    Box(Modifier.fillMaxWidth().pointerInteropFilter { event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                handler.removeCallbacks(unlockRunnable)
+                handler.postDelayed(unlockRunnable, 5000L)
             }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(unlockRunnable)
         }
+        true
     }, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(62.dp))
