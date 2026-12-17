@@ -181,6 +181,7 @@ async function adminDecision(id,status){
  }catch(e){renderAdminPanel('انتشار/ذخیره تأیید نشد: '+(e.message||'خطای نامشخص'))}
 }
 function logoutAccount(){
+ api('/api/auth/logout',{method:'POST'}).catch(()=>{});
  localStorage.removeItem('chemlinkSession');localStorage.removeItem('chemlinkPhone');localStorage.removeItem('chemlinkRole');currentProfile=null;adminOffers=[];selectedAdminOffer=null;adminTab='PENDING';setAdminMode(false);if($('myOffers'))$('myOffers').hidden=true;updateHeader();hideLogin();loadListings();
 }
 
