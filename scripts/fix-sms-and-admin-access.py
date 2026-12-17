@@ -85,18 +85,43 @@ if start >= 0:
 m = m.replace("val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) sendAdminOtp() else { sending = false; error = \"مجوز ارسال پیامک داده نشد.\" } }", "val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) sendAdminOtp() else { sending = false; error = \"مجوز ارسال پیامک داده نشد.\" } }")
 
 # Keep the hidden long-press admin entry point (five seconds) on the brand logo.
-if "combinedClickable" not in m:
-    m = m.replace("import androidx.compose.foundation.clickable\n", "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.combinedClickable\n", 1)
-if "ExperimentalFoundationApi" not in m:
-    m = m.replace("import androidx.compose.foundation.Image\n", "import androidx.compose.foundation.Image\nimport androidx.compose.foundation.ExperimentalFoundationApi\n", 1)
+# Use Android's native touch events for the hidden five-second admin entry.
+# This avoids experimental Compose gesture APIs and leaves the admin flow unchanged.
+for imp in [
+    "import androidx.compose.foundation.combinedClickable\\n",
+    "import androidx.compose.foundation.ExperimentalFoundationApi\\n",
+]:
+    m = m.replace(imp, "", 1)
 
-hs = m.find("@Composable\nprivate fun HiddenAdminBrand")
-he = m.find("@Composable\nprivate fun AdminDashboard", hs)
+hs = m.find("@Composable\\nprivate fun HiddenAdminBrand")
+he = m.find("@Composable\\nprivate fun AdminDashboard", hs)
 if hs >= 0 and he >= 0:
-    hidden = '''@OptIn(ExperimentalFoundationApi::class)
-@Composable
+    hidden = ```@Composable
 private fun HiddenAdminBrand(onUnlock: () -> Unit) {
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onUnlock).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    var pressed by remember { mutableStateOf(false) }
+    val unlockRunnable = remember { Runnable { onUnlock() } }
+    DisposableEffect(Unit) {
+        onDispose { handler.removeCallbacks(unlockRunnable) }
+    }
+    Row(
+        Modifier.fillMaxWidth().pointerInteropFilter { event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pressed = true
+                    handler.removeCallbacks(unlockRunnable)
+                    handler.postDelayed(unlockRunnable, 5000L)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pressed = false
+                    handler.removeCallbacks(unlockRunnable)
+                }
+            }
+            true
+        }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
         Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(62.dp))
         Spacer(Modifier.width(10.dp))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -106,14 +131,11 @@ private fun HiddenAdminBrand(onUnlock: () -> Unit) {
     }
 }
 
-'''
+```
     m = m[:hs] + hidden + m[he:]
 
-# Header logo is also a hidden admin entry point without showing a management label.
-m = m.replace('Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(34.dp))', 'Image(painterResource(R.drawable.ic_chemtrade_logo), "ChemLink", Modifier.size(44.dp).combinedClickable(onClick = {}, onLongClick = { showAdminLogin = true }))', 1)
-if 'combinedClickable(onClick = {}, onLongClick = { showAdminLogin = true })' in m and '@OptIn(ExperimentalFoundationApi::class)' not in m[:m.find('@Composable\nprivate fun MainScreen')]:
-    marker = '@Composable\nprivate fun MainScreen'
-    m = m.replace(marker, '@OptIn(ExperimentalFoundationApi::class)\n' + marker, 1)
+# Keep the header logo as a hidden admin entry point using a normal click listener.
+m = m.replace('Modifier.size(44.dp).combinedClickable(onClick = {}, onLongClick = { showAdminLogin = true })', 'Modifier.size(44.dp).clickable { showAdminLogin = true }', 1)
 
 main.write_text(m, encoding="utf-8")
 
