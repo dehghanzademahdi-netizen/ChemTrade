@@ -28,7 +28,7 @@ if start >= 0:
     end = e.find("\n    fun requestOtp()", start)
     if end >= 0:
         direct = '''    fun sendVerificationSms(targetPhone: String, verificationCode: String) {
-        val message = "ChemLink\\nکد تأیید ورود به حساب: $verificationCode\\nاین پیامک برای تأیید حساب کاربری ChemLink است. کد را در اختیار دیگران قرار ندهید."
+        val message = "ChemLink\nکد تأیید ورود به حساب: $verificationCode\nاین پیامک برای تأیید حساب کاربری ChemLink است. کد را در اختیار دیگران قرار ندهید."
         @Suppress("DEPRECATION")
         val manager = SmsManager.getDefault()
         val parts = manager.divideMessage(message)
@@ -59,7 +59,7 @@ for imp, marker in [
 admin_sender = '''    fun sendAdminOtp() {
         val otp = SecureRandom().nextInt(900000).plus(100000).toString()
         expected = otp
-        val sms = "ChemLink | کد ورود مدیریت: $otp\\nاین کد را در اختیار دیگران قرار ندهید."
+        val sms = "ChemLink | کد ورود مدیریت: $otp\nاین کد را در اختیار دیگران قرار ندهید."
         try {
             @Suppress("DEPRECATION")
             val manager = SmsManager.getDefault()
@@ -88,13 +88,13 @@ m = m.replace("val permissionLauncher = rememberLauncherForActivityResult(Activi
 # Use Android's native touch events for the hidden five-second admin entry.
 # This avoids experimental Compose gesture APIs and leaves the admin flow unchanged.
 for imp in [
-    "import androidx.compose.foundation.combinedClickable\\n",
-    "import androidx.compose.foundation.ExperimentalFoundationApi\\n",
+    "import androidx.compose.foundation.combinedClickable\n",
+    "import androidx.compose.foundation.ExperimentalFoundationApi\n",
 ]:
     m = m.replace(imp, "", 1)
 
-hs = m.find("@Composable\\nprivate fun HiddenAdminBrand")
-he = m.find("@Composable\\nprivate fun AdminDashboard", hs)
+hs = m.find("@Composable\nprivate fun HiddenAdminBrand")
+he = m.find("@Composable\nprivate fun AdminDashboard", hs)
 if hs >= 0 and he >= 0:
     hidden = '''@Composable
 private fun HiddenAdminBrand(onUnlock: () -> Unit) {
