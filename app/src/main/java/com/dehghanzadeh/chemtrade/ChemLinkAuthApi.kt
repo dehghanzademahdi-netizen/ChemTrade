@@ -36,8 +36,11 @@ internal object ChemLinkAuthApi {
             }
         }
 
-    suspend fun sendOtp(phone: String, purpose: String) =
-        request("/send-otp", "POST", body = JSONObject().put("phone", phone).put("purpose", purpose))
+    suspend fun sendOtp(phone: String, purpose: String, adminPassword: String = ""): JSONObject {
+        val body = JSONObject().put("phone", phone).put("purpose", purpose)
+        if (purpose == "admin") body.put("adminPassword", adminPassword)
+        return request("/send-otp", "POST", body = body)
+    }
 
     suspend fun verifyOtp(phone: String, code: String, purpose: String) =
         request("/verify-otp", "POST", body = JSONObject().put("phone", phone).put("code", code).put("purpose", purpose))
