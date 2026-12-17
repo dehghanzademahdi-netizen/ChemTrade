@@ -1,6 +1,7 @@
 import { onRequestPost as sendOtp } from "./functions/api/auth/send-otp.js";
 import { onRequestPost as verifyOtp } from "./functions/api/auth/verify-otp.js";
 import { onRequestGet as me } from "./functions/api/auth/me.js";
+import { onRequestPost as logout } from "./functions/api/auth/logout.js";
 import { onRequestGet as getProfile, onRequestPost as saveProfile } from "./functions/api/auth/profile.js";
 import { onRequestGet as getOffers, onRequestPost as createOffer } from "./functions/api/offers.js";
 import { onRequestGet as adminBackup } from "./functions/api/admin/backup.js";
@@ -18,11 +19,12 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ok:true,worker:"chemlink",build:"cloud-offers-v2",dbBinding:Boolean(env.DB),availableBindings:Object.keys(env),firebaseSecretConfigured:Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),smsConfigured:Boolean(env.SMS_IR_API_KEY),host:url.host});
+      return json({ok:true,worker:"chemlink",build:"cloud-offers-v3",dbBinding:Boolean(env.DB),availableBindings:Object.keys(env),firebaseSecretConfigured:Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),smsConfigured:Boolean(env.SMS_IR_API_KEY),host:url.host});
     }
     if (url.pathname === "/api/auth/send-otp" && request.method === "POST") return sendOtp({request,env,ctx});
     if (url.pathname === "/api/auth/verify-otp" && request.method === "POST") return verifyOtp({request,env,ctx});
     if (url.pathname === "/api/auth/me" && request.method === "GET") return me({request,env,ctx});
+    if (url.pathname === "/api/auth/logout" && request.method === "POST") return logout({request,env,ctx});
     if (url.pathname === "/api/auth/profile" && request.method === "GET") return getProfile({request,env,ctx});
     if (url.pathname === "/api/auth/profile" && request.method === "POST") return saveProfile({request,env,ctx});
     if (url.pathname === "/api/offers" && request.method === "GET") return getOffers({request,env,ctx});
