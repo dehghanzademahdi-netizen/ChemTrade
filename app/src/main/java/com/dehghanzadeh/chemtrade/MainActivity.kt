@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(androidx.compose.foundation.gestures.ExperimentalTapGestureDetectorApi::class)
 
 package com.dehghanzadeh.chemtrade
 
