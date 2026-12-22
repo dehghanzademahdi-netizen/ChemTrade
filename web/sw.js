@@ -1,4 +1,4 @@
-const CACHE='chemlink-web-v46';
+const CACHE='chemlink-web-v47';
 const ASSETS=['./','./index.html','./styles.css','./manifest.webmanifest','./icons/chemlink-192.svg?v=brand-1','./icons/chemlink-512.svg?v=brand-1','./icons/chemlink-180.svg?v=brand-1'];
 
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
@@ -6,7 +6,7 @@ self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=
 self.addEventListener('fetch',event=>{
   if(event.request.method!=='GET') return;
   const url=new URL(event.request.url);
-  if(url.origin!==self.location.origin) return;
+  if(url.origin!==self.location.origin || url.pathname.startsWith('/api/')) return;
   if(url.pathname.endsWith('/app.js')||url.pathname.endsWith('/app-v2.js')||url.pathname.endsWith('/sw.js')) return;
   const isHtml=event.request.mode==='navigate'||url.pathname.endsWith('/')||url.pathname.endsWith('/index.html');
   if(isHtml){
