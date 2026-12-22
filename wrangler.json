@@ -20,11 +20,11 @@
   },
   "routes": [
     {
-      "pattern": "chemlink.shop/*",
+      "pattern": "chemlink.shop/api/*",
       "zone_name": "chemlink.shop"
     },
     {
-      "pattern": "www.chemlink.shop/*",
+      "pattern": "www.chemlink.shop/api/*",
       "zone_name": "chemlink.shop"
     }
   ]
