@@ -3,7 +3,7 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const PHONE_DAILY_LIMIT = 10;
 const IP_DAILY_LIMIT = 120;
-const ADMIN_PASSWORD_SHA256 = "a1fb4e703a9ef1fa4936801721ff285a97ac85330856674412e054892afe6972";
+const ADMIN_PASSWORD_SHA256 = "5817ae4948371f9b6b7d94615c0704e6a13ba5a773938351ebd832d0fcdbdf2f";
 
 function json(data, status=200) {
   return new Response(JSON.stringify(data), {
