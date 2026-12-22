@@ -7,7 +7,7 @@ export async function onRequestPost({request,env}){
   const token=auth.startsWith("Bearer ")?auth.slice(7).trim():"";
   if(!token)return json({ok:true,revoked:false});
   const db=env.DB.withSession("first-primary");
-  const result=await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
+  const result=await db.prepare("DELETE FROM chemlink_auth_sessions WHERE token_hash=?").bind(await sha256(token)).run();
   return json({ok:true,revoked:Number(result.meta?.changes||0)>0});
  }catch(e){console.error("session logout",e);return json({ok:false,error:"خروج از نشست انجام نشد."},500);}
 }
