@@ -108,3 +108,42 @@ jobs:
           }
           throw last || new Error('Production Worker verification failed.');
           NODE
+
+      - name: Verify production website assets
+        run: |
+          node --input-type=module <<'NODE'
+          const hosts = ['https://chemlink.shop', 'https://www.chemlink.shop'];
+          const checks = [
+            ['/', 'text/html'],
+            ['/styles.css?v=site-smoke', 'text/css'],
+            ['/app-v2.js?v=site-smoke', 'javascript'],
+            ['/icons/chemlink-192.svg', 'image/svg+xml'],
+            ['/manifest.webmanifest', 'application/manifest+json'],
+            ['/assets/chemlink-logo-final.jpg.jfif', 'image/'],
+            ['/assets/chemlink-refinery-final.jpg.jfif', 'image/']
+          ];
+          let failures = [];
+          for (const host of hosts) {
+            for (const [path, expectedType] of checks) {
+              try {
+                const response = await fetch(host + path, {
+                  redirect: 'follow',
+                  cache: 'no-store',
+                  headers: { 'cache-control': 'no-cache', 'pragma': 'no-cache' }
+                });
+                const type = response.headers.get('content-type') || '';
+                const body = path === '/' ? await response.text() : null;
+                const ok = response.status === 200 &&
+                  (expectedType.endsWith('/') ? type.startsWith(expectedType) : type.includes(expectedType)) &&
+                  (path !== '/' || (body.includes('styles.css') && body.includes('app-v2.js')));
+                console.log(host + path, response.status, type, ok ? 'OK' : 'FAIL');
+                if (!ok) failures.push(host + path + ' status=' + response.status + ' content-type=' + type);
+              } catch (error) {
+                failures.push(host + path + ' fetch error=' + String(error));
+                console.log(host + path, 'FETCH ERROR', String(error));
+              }
+            }
+          }
+          if (failures.length) throw new Error('Website asset verification failed: ' + failures.join(' | '));
+          console.log('Both production hostnames serve the website HTML, CSS, JS, manifest, icons and source images.');
+          NODE
