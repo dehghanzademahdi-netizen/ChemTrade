@@ -35,6 +35,13 @@ jobs:
           }
           console.log('Verified persistent DB binding:', db.binding, '->', db.database_name);
           NODE
+      - name: Generate optimized Worker images
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webp
+          cwebp -quiet -q 80 -resize 1920 0 web/assets/chemlink-refinery-final.jpg.jfif -o web/assets/chemlink-refinery-final.webp
+          cwebp -quiet -q 82 -resize 1200 0 web/assets/chemlink-logo-final.jpg.jfif -o web/assets/chemlink-logo-final.webp
+          ls -lh web/assets/*.webp
       - name: Deploy Worker
         run: npx wrangler deploy --config wrangler.json
       - name: Verify production health and OTP route
@@ -119,8 +126,8 @@ jobs:
             ['/app-v2.js?v=site-smoke', 'javascript'],
             ['/icons/chemlink-192.svg', 'image/svg+xml'],
             ['/manifest.webmanifest', 'application/manifest+json'],
-            ['/assets/chemlink-logo-final.jpg.jfif', 'image/'],
-            ['/assets/chemlink-refinery-final.jpg.jfif', 'image/']
+            ['/assets/chemlink-logo-final.webp', 'image/'],
+            ['/assets/chemlink-refinery-final.webp', 'image/']
           ];
           let failures = [];
           for (const host of hosts) {
