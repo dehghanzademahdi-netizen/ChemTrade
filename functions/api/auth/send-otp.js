@@ -145,7 +145,7 @@ export async function onRequestPost({request, env}) {
       VALUES(?,?,?,?,?,?,?,?)
       ON CONFLICT(phone,purpose) DO UPDATE SET code_hash=excluded.code_hash,sent_at=excluded.sent_at,expires_at=excluded.expires_at,attempts=0,message_id=excluded.message_id,admin_password_verified=excluded.admin_password_verified`)
       .bind(phone,purpose,await sha256(otp),now,now+OTP_TTL_MS,0,String(messageId),purpose==="admin"?1:0).run();
-    return json({ok:true,message:"درخواست ارسال در SMS.ir ثبت شد.",messageId:String(messageId)});
+    return json({ok:true,message:"درخواست ارسال کد ثبت شد."});
   } catch (e) {
     console.error(e);
     return json({ok:false,error:"خطای داخلی سرویس پیامکی."},500);
