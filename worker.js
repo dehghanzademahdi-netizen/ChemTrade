@@ -37,7 +37,18 @@ export default {
     if (url.pathname === "/api/admin/offers" && request.method === "GET") return adminGetOffers({request,env,ctx});
     if (url.pathname === "/api/admin/offers" && request.method === "POST") return adminUpdateOffer({request,env,ctx});
     if (url.pathname.startsWith("/api/")) return json({ok:false,error:"مسیر API پیدا نشد."},404);
-    const assetResponse = await env.ASSETS.fetch(request);
+    // The Pages build creates optimized WebP files in its artifact only.
+    // Workers Assets contains the original source images, so map those two paths
+    // to the committed originals to keep the full site working on the Worker route.
+    let assetRequest = request;
+    if (url.pathname === "/assets/chemlink-refinery-final.webp") {
+      const fallbackUrl = new URL(request.url); fallbackUrl.pathname = "/assets/chemlink-refinery-final.jpg.jfif";
+      assetRequest = new Request(fallbackUrl.toString(), request);
+    } else if (url.pathname === "/assets/chemlink-logo-final.webp") {
+      const fallbackUrl = new URL(request.url); fallbackUrl.pathname = "/assets/chemlink-logo-final.jpg.jfif";
+      assetRequest = new Request(fallbackUrl.toString(), request);
+    }
+    const assetResponse = await env.ASSETS.fetch(assetRequest);
     const assetHeaders = new Headers(assetResponse.headers);
     if (url.pathname === "/" || url.pathname.endsWith(".html")) assetHeaders.set("Cache-Control", "no-cache, no-store, must-revalidate");
     else assetHeaders.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
