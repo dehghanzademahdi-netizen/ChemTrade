@@ -19,7 +19,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ok:true,worker:"chemlink",build:"cloud-offers-v5",dbBinding:Boolean(env.DB),availableBindings:Object.keys(env),firebaseSecretConfigured:Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),smsConfigured:Boolean(env.SMS_IR_API_KEY),host:url.host});
+      return json({ok:true,worker:"chemlink",build:"cloud-offers-v6",dbBinding:Boolean(env.DB),availableBindings:Object.keys(env),firebaseSecretConfigured:Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),smsConfigured:Boolean(env.SMS_IR_API_KEY),host:url.host});
     }
     if (url.pathname === "/api/auth/send-otp" && request.method === "POST") return sendOtp({request,env,ctx});
     if (url.pathname === "/api/auth/verify-otp" && request.method === "POST") return verifyOtp({request,env,ctx});
@@ -36,8 +36,11 @@ export default {
     if (url.pathname === "/api/admin/users" && request.method === "POST") return adminUpdateUser({request,env,ctx});
     if (url.pathname === "/api/admin/offers" && request.method === "GET") return adminGetOffers({request,env,ctx});
     if (url.pathname === "/api/admin/offers" && request.method === "POST") return adminUpdateOffer({request,env,ctx});
+    if (url.pathname.startsWith("/api/")) return json({ok:false,error:"مسیر API پیدا نشد."},404);
     const assetResponse = await env.ASSETS.fetch(request);
     const assetHeaders = new Headers(assetResponse.headers);
+    if (url.pathname === "/" || url.pathname.endsWith(".html")) assetHeaders.set("Cache-Control", "no-cache, no-store, must-revalidate");
+    else assetHeaders.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
     assetHeaders.set("X-Content-Type-Options", "nosniff");
     assetHeaders.set("X-Frame-Options", "DENY");
     assetHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
