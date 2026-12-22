@@ -82,11 +82,12 @@ jobs:
             if (!good) failed = true;
           }
           if (failed) throw new Error('At least one public homepage URL did not return the ChemLink HTML page.');
-          for (const asset of ['/assets/chemlink-refinery-final.jpg.jfif','/assets/chemlink-logo-final.jpg.jfif']) {
+          for (const asset of ['/assets/chemlink-refinery-final.webp','/assets/chemlink-logo-final.webp']) {
             const response = await fetch('https://chemlink.shop' + asset + '?deploy_check=' + Date.now(), {cache:'no-store'});
             const type = response.headers.get('content-type') || '';
-            console.log(JSON.stringify({asset,status:response.status,contentType:type,bytes:response.headers.get('content-length')}));
-            if (!response.ok || !type.startsWith('image/')) throw new Error('Source image failed: ' + asset);
+            const bytes = Number(response.headers.get('content-length') || 0);
+            console.log(JSON.stringify({asset,status:response.status,contentType:type,bytes}));
+            if (!response.ok || !type.startsWith('image/webp') || bytes <= 0 || bytes > 700000) throw new Error('Optimized WebP image failed or is unexpectedly large: ' + asset);
           }
           for (const asset of ['/styles.css','/app-v2.js','/icons/chemlink-192.svg']) {
             const response = await fetch('https://chemlink.shop' + asset + '?deploy_check=' + Date.now(), {cache:'no-store'});
