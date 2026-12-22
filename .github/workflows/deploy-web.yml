@@ -39,6 +39,8 @@ jobs:
           cwebp -quiet -q 80 -resize 1920 0 web/assets/chemlink-refinery-final.jpg.jfif -o web/assets/chemlink-refinery-final.webp
           cwebp -quiet -q 82 -resize 1200 0 web/assets/chemlink-logo-final.jpg.jfif -o web/assets/chemlink-logo-final.webp
           ls -lh web/assets/*.webp
+      - name: Validate frontend JavaScript
+        run: node --check web/app-v2.js
       - name: Prepare site
         run: |
           mkdir -p _site
