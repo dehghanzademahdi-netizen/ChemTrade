@@ -6,10 +6,9 @@ function normalizePhone(value){const raw=String(value||"").replace(/[\s-]/g,"");
 async function sha256(value){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function makeToken(){const b=new Uint8Array(32);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function schema(db){
-  await db.prepare("CREATE TABLE IF NOT EXISTS otp_codes(phone TEXT NOT NULL,purpose TEXT NOT NULL,code_hash TEXT NOT NULL,sent_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,message_id TEXT,admin_password_verified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(phone,purpose)").run();
+  await db.prepare("CREATE TABLE IF NOT EXISTS otp_codes(phone TEXT NOT NULL,purpose TEXT NOT NULL,code_hash TEXT NOT NULL,sent_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,message_id TEXT,admin_password_verified INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(phone,purpose))").run();
   const columns=await db.prepare("PRAGMA table_info(otp_codes)").all();
   if(!(columns.results||[]).some(column=>column.name==="admin_password_verified"))await db.prepare("ALTER TABLE otp_codes ADD COLUMN admin_password_verified INTEGER NOT NULL DEFAULT 0").run();
-  await db.prepare("CREATE TABLE IF NOT EXISTS chemlink_auth_sessions(token_hash TEXT PRIMARY KEY,phone TEXT NOT NULL,purpose TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL)").run();
 }
 export async function onRequestPost({request,env}){
  try{
@@ -29,8 +28,8 @@ export async function onRequestPost({request,env}){
   if(await sha256(code)!==String(row.code_hash)){await db.prepare("UPDATE otp_codes SET attempts=attempts+1 WHERE phone=? AND purpose=?").bind(phone,purpose).run();return json({ok:false,error:"کد تأیید صحیح نیست."},400);}
   await db.prepare("DELETE FROM otp_codes WHERE phone=? AND purpose=?").bind(phone,purpose).run();
   const rawToken=makeToken();const now=Date.now();const expiresAt=now+(purpose==="admin"?ADMIN_SESSION_TTL_MS:USER_SESSION_TTL_MS);
-  await db.prepare("DELETE FROM chemlink_auth_sessions WHERE expires_at<=?").bind(now).run();
-  await db.prepare("INSERT INTO chemlink_auth_sessions(token_hash,phone,purpose,created_at,expires_at) VALUES(?,?,?,?,?)").bind(await sha256(rawToken),phone,purpose,now,expiresAt).run();
+  await db.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now).run();
+  await db.prepare("INSERT INTO sessions(token_hash,phone,purpose,created_at,expires_at) VALUES(?,?,?,?,?)").bind(await sha256(rawToken),phone,purpose,now,expiresAt).run();
   return json({ok:true,token:rawToken,phone,expiresAt});
  }catch(e){console.error(e);return json({ok:false,error:"خطای داخلی هنگام تأیید کد."},500);}
 }
